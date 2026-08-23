@@ -1,0 +1,45 @@
+const express = require("express");
+const dotenv = require("dotenv");
+const cors = require("cors");
+const path = require("path");
+
+const connectDb = require("./config/db");
+const authRoutes = require("./routes/authRoutes");
+const adminRoutes = require("./routes/adminRoutes");
+const userRoutes = require("./routes/userRoutes");
+const productRoutes = require("./routes/productRoutes");
+const orderRoutes = require("./routes/orderRoutes");
+const categoryRoutes = require("./routes/categoryRoutes");
+
+dotenv.config();
+connectDb();
+
+const app = express();
+
+app.use(cors());
+
+// Parse JSON requests
+app.use(express.json());
+
+// Parse URL-encoded requests
+app.use(express.urlencoded({ extended: true }));
+
+// Serve uploaded images
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+
+app.use("/api/auth", authRoutes);
+app.use("/api/admin", adminRoutes);
+app.use("/api/admin", userRoutes);
+app.use("/api", productRoutes);
+app.use("/api/orders", orderRoutes);
+app.use("/api", categoryRoutes);
+
+app.get("/", (req, res) => {
+  res.send("Backend is running");
+});
+
+const PORT = process.env.PORT || 8000;
+
+app.listen(PORT, () => {
+  console.log(`Server is running on port ${PORT}`);
+});

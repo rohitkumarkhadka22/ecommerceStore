@@ -2,6 +2,7 @@ import { useContext, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Check, ChevronDown, ShieldCheck } from "lucide-react";
 import axios from "axios";
+
 import { CartContext } from "../context/CartContext";
 
 const COUNTRY_CODES = [
@@ -17,12 +18,18 @@ const COUNTRY_CODES = [
   { code: "+49", country: "Germany", flag: "🇩🇪" },
 ];
 
+const SERVER_URL = "http://localhost:8000";
+
 function Checkout() {
   const { cart, clearCart } = useContext(CartContext);
   const navigate = useNavigate();
 
   const [countryCode, setCountryCode] = useState("+977");
   const [placingOrder, setPlacingOrder] = useState(false);
+
+  // DEFAULT PAYMENT METHOD
+  const [paymentMethod, setPaymentMethod] = useState("Cash on Delivery");
+
   const [error, setError] = useState("");
 
   const [formData, setFormData] = useState({
@@ -48,7 +55,7 @@ function Checkout() {
   const vat = Math.round(subtotal * 0.13);
   const grandTotal = subtotal + shipping + insurance + vat;
 
-  // NORMAL INPUT CHANGE
+  // INPUT CHANGE
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -63,7 +70,7 @@ function Checkout() {
     }
   };
 
-  // PHONE CHANGE
+  // PHONE
 
   const handlePhoneChange = (e) => {
     const value = e.target.value.replace(/\D/g, "").slice(0, 10);
@@ -93,6 +100,13 @@ function Checkout() {
     }
   };
 
+  // PAYMENT METHOD
+
+  const handlePaymentChange = (method) => {
+    setPaymentMethod(method);
+    setError("");
+  };
+
   // PLACE ORDER
 
   const handlePlaceOrder = async (e) => {
@@ -102,9 +116,9 @@ function Checkout() {
 
     setError("");
 
-    // LOGIN CHECK
     const token = localStorage.getItem("token");
 
+    // LOGIN CHECK
     if (!token) {
       setError("Please login before placing your order.");
       return;
@@ -159,6 +173,12 @@ function Checkout() {
       return;
     }
 
+    // PAYMENT
+    if (!paymentMethod) {
+      setError("Please select a payment method.");
+      return;
+    }
+
     // PRODUCT ID CHECK
     const invalidProduct = cart.find(
       (item) => !item._id || typeof item._id !== "string"
@@ -205,24 +225,20 @@ function Checkout() {
         vat: Number(vat),
         total: Number(grandTotal),
 
-        paymentMethod: "Cash on Delivery",
+        paymentMethod,
       };
 
       console.log("========== ORDER DATA ==========");
       console.log(orderData);
 
-      // SEND ORDER TO BACKEND
+      // SEND TO BACKEND
 
-      const response = await axios.post(
-        "http://localhost:8000/api/orders",
-        orderData,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
+      const response = await axios.post(`${SERVER_URL}/api/orders`, orderData, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      });
 
       console.log("========== ORDER SUCCESS ==========");
       console.log(response.data);
@@ -232,25 +248,19 @@ function Checkout() {
       if (response.data?.order) {
         const newOrder = response.data.order;
 
-        // Save latest order
         localStorage.setItem("lastOrder", JSON.stringify(newOrder));
 
-        // Get previous orders
         const existingOrders = JSON.parse(localStorage.getItem("orders")) || [];
 
-        // Add newest order at the beginning
         const updatedOrders = [newOrder, ...existingOrders];
 
-        // Save all orders
         localStorage.setItem("orders", JSON.stringify(updatedOrders));
       }
 
       // CLEAR CART
-
       clearCart();
 
-      // GO TO SUCCESS PAGE
-
+      // SUCCESS PAGE
       navigate("/order-success");
     } catch (err) {
       console.error("========== CREATE ORDER ERROR ==========");
@@ -301,11 +311,12 @@ function Checkout() {
     );
   }
 
-  // CHECKOUT UI
+  // CHECKOUT
 
   return (
     <main className="min-h-screen bg-[#fafafa]">
-      {/* HEADER */}
+      {/* HEADER  */}
+
       <section className="border-b border-neutral-200 bg-white">
         <div className="mx-auto max-w-7xl px-6 py-10 sm:px-8">
           <Link
@@ -330,15 +341,18 @@ function Checkout() {
         </div>
       </section>
 
-      {/* CHECKOUT */}
+      {/* CHECKOUT  */}
+
       <section className="mx-auto max-w-7xl px-6 py-12 sm:px-8">
         <form
           onSubmit={handlePlaceOrder}
           className="grid gap-8 lg:grid-cols-[1fr_420px]"
         >
-          {/* LEFT */}
+          {/* LEFT  */}
+
           <div className="space-y-8">
             {/* CONTACT */}
+
             <div className="rounded-2xl border border-neutral-200 bg-white p-6 sm:p-8">
               <div className="mb-6">
                 <p className="text-[9px] font-semibold tracking-[0.3em] text-neutral-400">
@@ -350,6 +364,7 @@ function Checkout() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 {/* NAME */}
+
                 <div className="sm:col-span-2">
                   <label className="mb-2 block text-xs font-semibold">
                     Full name *
@@ -366,6 +381,7 @@ function Checkout() {
                 </div>
 
                 {/* EMAIL */}
+
                 <div>
                   <label className="mb-2 block text-xs font-semibold">
                     Email *
@@ -382,6 +398,7 @@ function Checkout() {
                 </div>
 
                 {/* PHONE */}
+
                 <div>
                   <label className="mb-2 block text-xs font-semibold">
                     Phone *
@@ -413,7 +430,6 @@ function Checkout() {
                       onChange={handlePhoneChange}
                       type="tel"
                       inputMode="numeric"
-                      pattern="[0-9]*"
                       maxLength={10}
                       placeholder="98XXXXXXXX"
                       className="min-w-0 flex-1 px-4 py-3 text-sm outline-none"
@@ -428,6 +444,7 @@ function Checkout() {
             </div>
 
             {/* DELIVERY */}
+
             <div className="rounded-2xl border border-neutral-200 bg-white p-6 sm:p-8">
               <div className="mb-6">
                 <p className="text-[9px] font-semibold tracking-[0.3em] text-neutral-400">
@@ -439,6 +456,7 @@ function Checkout() {
 
               <div className="space-y-4">
                 {/* ADDRESS */}
+
                 <div>
                   <label className="mb-2 block text-xs font-semibold">
                     Address *
@@ -456,6 +474,7 @@ function Checkout() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   {/* CITY */}
+
                   <div>
                     <label className="mb-2 block text-xs font-semibold">
                       City *
@@ -472,6 +491,7 @@ function Checkout() {
                   </div>
 
                   {/* POSTAL */}
+
                   <div>
                     <label className="mb-2 block text-xs font-semibold">
                       Postal code
@@ -483,7 +503,6 @@ function Checkout() {
                       onChange={handlePostalCodeChange}
                       type="text"
                       inputMode="numeric"
-                      pattern="[0-9]*"
                       maxLength={6}
                       placeholder="44600"
                       className="w-full rounded-xl border border-neutral-200 px-4 py-3 text-sm transition outline-none focus:border-black"
@@ -492,6 +511,7 @@ function Checkout() {
                 </div>
 
                 {/* NOTES */}
+
                 <div>
                   <label className="mb-2 block text-xs font-semibold">
                     Delivery notes
@@ -510,7 +530,8 @@ function Checkout() {
             </div>
           </div>
 
-          {/* RIGHT */}
+          {/* RIGHT  */}
+
           <aside className="h-fit lg:sticky lg:top-6">
             <div className="rounded-2xl border border-neutral-200 bg-white p-6 sm:p-7">
               <p className="text-[9px] font-semibold tracking-[0.3em] text-neutral-400">
@@ -520,12 +541,13 @@ function Checkout() {
               <h2 className="mt-1 text-xl font-bold">Order summary</h2>
 
               {/* PRODUCTS */}
+
               <div className="mt-6 space-y-4">
                 {cart.map((item) => {
                   const imageUrl = item.image
                     ? item.image.startsWith("http")
                       ? item.image
-                      : `http://localhost:8000${
+                      : `${SERVER_URL}${
                           item.image.startsWith("/")
                             ? item.image
                             : `/${item.image}`
@@ -568,29 +590,35 @@ function Checkout() {
               </div>
 
               {/* TOTALS */}
+
               <div className="mt-6 space-y-3 border-t border-neutral-200 pt-5 text-sm">
                 <div className="flex justify-between">
                   <span className="text-neutral-500">Subtotal</span>
+
                   <span>Rs {subtotal.toLocaleString()}</span>
                 </div>
 
                 <div className="flex justify-between">
                   <span className="text-neutral-500">Shipping</span>
+
                   <span>Rs {shipping.toLocaleString()}</span>
                 </div>
 
                 <div className="flex justify-between">
                   <span className="text-neutral-500">Insurance (2%)</span>
+
                   <span>Rs {insurance.toLocaleString()}</span>
                 </div>
 
                 <div className="flex justify-between">
                   <span className="text-neutral-500">VAT (13%)</span>
+
                   <span>Rs {vat.toLocaleString()}</span>
                 </div>
               </div>
 
               {/* GRAND TOTAL */}
+
               <div className="mt-5 border-t border-neutral-200 pt-5">
                 <div className="flex items-end justify-between">
                   <div>
@@ -601,7 +629,7 @@ function Checkout() {
                     </p>
                   </div>
 
-                  <ShieldCheck
+                  <Check
                     size={22}
                     strokeWidth={1.5}
                     className="text-neutral-400"
@@ -609,7 +637,195 @@ function Checkout() {
                 </div>
               </div>
 
-              {/* ERROR */}
+              {/* PAYMENT METHOD  */}
+
+              <div className="mt-7 border-t border-neutral-200 pt-6">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="text-[9px] font-semibold tracking-[0.3em] text-neutral-400">
+                      PAYMENT METHOD
+                    </p>
+
+                    <h3 className="mt-2 text-base font-bold text-neutral-950">
+                      Choose how you want to pay
+                    </h3>
+
+                    <p className="mt-1 text-[10px] text-neutral-400">
+                      Select your preferred payment option.
+                    </p>
+                  </div>
+
+                  <ShieldCheck
+                    size={18}
+                    strokeWidth={1.6}
+                    className="shrink-0 text-neutral-400"
+                  />
+                </div>
+
+                <div className="mt-5 space-y-3">
+                  {/* COD  */}
+
+                  <label
+                    className={`group flex cursor-pointer items-center gap-3 rounded-2xl border p-3.5 transition-all duration-200 ${
+                      paymentMethod === "Cash on Delivery"
+                        ? "border-black bg-[#fafafa] shadow-sm"
+                        : "border-neutral-200 bg-white hover:border-neutral-400"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="Cash on Delivery"
+                      checked={paymentMethod === "Cash on Delivery"}
+                      onChange={(e) => handlePaymentChange(e.target.value)}
+                      className="h-4 w-4 shrink-0 accent-black"
+                    />
+
+                    {/* CASH ICON */}
+
+                    <div
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white ${
+                        paymentMethod === "Cash on Delivery"
+                          ? "border-black"
+                          : "border-neutral-200"
+                      }`}
+                    >
+                      <img
+                        src="/images/cash-on-delivery.png"
+                        alt="Cash on Delivery"
+                        className="h-9 w-9 object-contain"
+                      />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-bold text-neutral-950">
+                          Cash on Delivery
+                        </p>
+
+                        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[8px] font-bold tracking-wide text-neutral-500">
+                          COD
+                        </span>
+                      </div>
+
+                      <p className="mt-1 text-[10px] leading-4 text-neutral-400">
+                        Pay in cash when your order arrives
+                      </p>
+                    </div>
+
+                    {paymentMethod === "Cash on Delivery" && (
+                      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black text-white">
+                        <Check size={13} strokeWidth={2.5} />
+                      </div>
+                    )}
+                  </label>
+
+                  {/* KHALTI  */}
+
+                  <label
+                    className={`group flex cursor-pointer items-center gap-3 rounded-2xl border p-3.5 transition-all duration-200 ${
+                      paymentMethod === "Khalti"
+                        ? "border-black bg-[#fafafa] shadow-sm"
+                        : "border-neutral-200 bg-white hover:border-neutral-400"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="Khalti"
+                      checked={paymentMethod === "Khalti"}
+                      onChange={(e) => handlePaymentChange(e.target.value)}
+                      className="h-4 w-4 shrink-0 accent-black"
+                    />
+
+                    {/* KHALTI LOGO */}
+
+                    <div
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white transition-all ${
+                        paymentMethod === "Khalti"
+                          ? "border-black"
+                          : "border-neutral-200"
+                      }`}
+                    >
+                      <img
+                        src="/images/khalti-logo.png"
+                        alt="Khalti"
+                        className="h-9 w-9 object-contain"
+                      />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-neutral-950">
+                        Khalti
+                      </p>
+
+                      <p className="mt-1 text-[10px] leading-4 text-neutral-400">
+                        Pay securely using Khalti
+                      </p>
+                    </div>
+
+                    {paymentMethod === "Khalti" && (
+                      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black text-white">
+                        <Check size={13} strokeWidth={2.5} />
+                      </div>
+                    )}
+                  </label>
+
+                  {/* ESEWA  */}
+
+                  <label
+                    className={`group flex cursor-pointer items-center gap-3 rounded-2xl border p-3.5 transition-all duration-200 ${
+                      paymentMethod === "eSewa"
+                        ? "border-black bg-[#fafafa] shadow-sm"
+                        : "border-neutral-200 bg-white hover:border-neutral-400"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="eSewa"
+                      checked={paymentMethod === "eSewa"}
+                      onChange={(e) => handlePaymentChange(e.target.value)}
+                      className="h-4 w-4 shrink-0 accent-black"
+                    />
+
+                    {/* ESEWA LOGO */}
+
+                    <div
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white transition-all ${
+                        paymentMethod === "eSewa"
+                          ? "border-black"
+                          : "border-neutral-200"
+                      }`}
+                    >
+                      <img
+                        src="/images/esewa-logo.png"
+                        alt="eSewa"
+                        className="h-9 w-9 object-contain"
+                      />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-neutral-950">
+                        eSewa
+                      </p>
+
+                      <p className="mt-1 text-[10px] leading-4 text-neutral-400">
+                        Pay securely using eSewa
+                      </p>
+                    </div>
+
+                    {paymentMethod === "eSewa" && (
+                      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black text-white">
+                        <Check size={13} strokeWidth={2.5} />
+                      </div>
+                    )}
+                  </label>
+                </div>
+              </div>
+
+              {/* ERROR  */}
+
               {error && (
                 <div className="mt-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3">
                   <p className="text-xs leading-5 font-medium text-red-600">
@@ -618,7 +834,8 @@ function Checkout() {
                 </div>
               )}
 
-              {/* PLACE ORDER */}
+              {/* PLACE ORDER  */}
+
               <button
                 type="submit"
                 disabled={placingOrder}

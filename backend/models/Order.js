@@ -111,15 +111,21 @@ const orderSchema = new mongoose.Schema(
       default: "pending",
     },
 
+    paymentMethod: {
+      type: String,
+      enum: ["Cash on Delivery", "Khalti", "eSewa"],
+      default: "Cash on Delivery",
+    },
+
     paymentStatus: {
       type: String,
       enum: ["pending", "paid", "failed"],
       default: "pending",
     },
 
-    paymentMethod: {
+    paymentTransactionId: {
       type: String,
-      default: "Cash on Delivery",
+      default: "",
     },
   },
   {

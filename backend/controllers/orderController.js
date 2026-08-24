@@ -128,6 +128,9 @@ const createOrder = async (req, res) => {
       total: Number(total),
 
       paymentMethod: paymentMethod || "Cash on Delivery",
+      paymentStatus:
+        paymentMethod === "Cash on Delivery" ? "pending" : "pending",
+      paymentTransactionId: "",
     });
 
     console.log("ORDER CREATED:", order._id);

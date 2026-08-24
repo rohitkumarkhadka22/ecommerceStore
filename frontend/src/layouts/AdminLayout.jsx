@@ -5,9 +5,10 @@ import {
   Package,
   FolderOpen,
   ShoppingCart,
+  MessageSquare,
 } from "lucide-react";
 
-function AdminDashboard() {
+function AdminLayout() {
   const menuItems = [
     {
       name: "Dashboard",
@@ -34,13 +35,16 @@ function AdminDashboard() {
       path: "/admin/orders",
       icon: ShoppingCart,
     },
+    {
+      name: "Messages",
+      path: "/admin/messages",
+      icon: MessageSquare,
+    },
   ];
 
   return (
     <div className="flex min-h-screen bg-gray-100">
-      {/* =========================
-          SIDEBAR
-      ========================= */}
+      {/* SIDEBAR */}
 
       <aside className="fixed top-0 left-0 flex h-screen w-64 flex-col bg-gray-950 text-white">
         {/* LOGO */}
@@ -93,9 +97,7 @@ function AdminDashboard() {
         </div>
       </aside>
 
-      {/* =========================
-          MAIN CONTENT
-      ========================= */}
+      {/* MAIN CONTENT */}
 
       <main className="ml-64 min-h-screen flex-1 p-8">
         <Outlet />
@@ -104,4 +106,4 @@ function AdminDashboard() {
   );
 }
 
-export default AdminDashboard;
+export default AdminLayout;

@@ -5,6 +5,7 @@ import MainLayout from "../layouts/MainLayout";
 import AdminLayout from "../layouts/AdminLayout";
 
 // MAIN WEBSITE
+
 import Home from "../pages/Home/Home";
 import Shop from "../pages/Shop";
 import Cart from "../pages/Cart";
@@ -22,20 +23,27 @@ import Contact from "../pages/Contact";
 import Orders from "../pages/Orders";
 import OrderSuccess from "../pages/OrderSuccess";
 import Profile from "../pages/Profile";
+
 // PRODUCT
+
 import ProductById from "../components/Product/ProductById";
 
 // USER PROTECTED
+
 import UserProtectedRoute from "../components/common/UserProtectedRoute";
 
 // ADMIN
 
 import ProtectedRoute from "../components/common/ProtectedRoute";
+
 import AdminDashboard from "../pages/admin/AdminDashboard";
 import Users from "../pages/admin/user";
 import Products from "../pages/admin/Products";
 import Categories from "../pages/admin/Categories";
 import OrderManagement from "../pages/admin/OrderManagement";
+import AdminMessages from "../pages/admin/AdminMessages";
+
+// PAGE TRANSITION
 
 function PageTransition({ children }) {
   return (
@@ -63,6 +71,8 @@ function PageTransition({ children }) {
   );
 }
 
+// APP ROUTES
+
 function AppRoutes() {
   const location = useLocation();
 
@@ -73,6 +83,8 @@ function AppRoutes() {
           {/* MAIN WEBSITE */}
 
           <Route element={<MainLayout />}>
+            {/* HOME */}
+
             <Route
               path="/"
               element={
@@ -81,6 +93,8 @@ function AppRoutes() {
                 </PageTransition>
               }
             />
+
+            {/* SHOP */}
 
             <Route
               path="/shop"
@@ -91,6 +105,8 @@ function AppRoutes() {
               }
             />
 
+            {/* CATEGORIES */}
+
             <Route
               path="/categories"
               element={
@@ -99,6 +115,8 @@ function AppRoutes() {
                 </PageTransition>
               }
             />
+
+            {/* NEW ARRIVALS */}
 
             <Route
               path="/new-arrivals"
@@ -109,6 +127,8 @@ function AppRoutes() {
               }
             />
 
+            {/* CATEGORY PRODUCTS */}
+
             <Route
               path="/categories/:slug"
               element={
@@ -117,6 +137,8 @@ function AppRoutes() {
                 </PageTransition>
               }
             />
+
+            {/* PRODUCT DETAILS */}
 
             <Route
               path="/shop/:id"
@@ -127,6 +149,8 @@ function AppRoutes() {
               }
             />
 
+            {/* CART */}
+
             <Route
               path="/cart"
               element={
@@ -135,6 +159,8 @@ function AppRoutes() {
                 </PageTransition>
               }
             />
+
+            {/* WISHLIST */}
 
             <Route
               path="/wishlist"
@@ -145,6 +171,8 @@ function AppRoutes() {
               }
             />
 
+            {/* ABOUT */}
+
             <Route
               path="/about"
               element={
@@ -153,6 +181,8 @@ function AppRoutes() {
                 </PageTransition>
               }
             />
+
+            {/* CONTACT */}
 
             <Route
               path="/contact"
@@ -163,6 +193,8 @@ function AppRoutes() {
               }
             />
 
+            {/* LOGIN */}
+
             <Route
               path="/login"
               element={
@@ -171,6 +203,8 @@ function AppRoutes() {
                 </PageTransition>
               }
             />
+
+            {/* REGISTER */}
 
             <Route
               path="/register"
@@ -185,6 +219,8 @@ function AppRoutes() {
           {/* PROTECTED USER ROUTES */}
 
           <Route element={<UserProtectedRoute />}>
+            {/* CHECKOUT */}
+
             <Route
               path="/checkout"
               element={
@@ -193,6 +229,8 @@ function AppRoutes() {
                 </PageTransition>
               }
             />
+
+            {/* ORDER SUCCESS */}
 
             <Route
               path="/order-success"
@@ -203,6 +241,8 @@ function AppRoutes() {
               }
             />
 
+            {/* MY ORDERS */}
+
             <Route
               path="/orders"
               element={
@@ -211,6 +251,8 @@ function AppRoutes() {
                 </PageTransition>
               }
             />
+
+            {/* PROFILE */}
 
             <Route
               path="/profile"
@@ -223,17 +265,32 @@ function AppRoutes() {
           </Route>
 
           {/* ADMIN ROUTES */}
+
           <Route element={<ProtectedRoute />}>
             <Route element={<AdminLayout />}>
+              {/* ADMIN DASHBOARD */}
+
               <Route path="/admin" element={<AdminDashboard />} />
+
+              {/* USERS */}
 
               <Route path="/admin/users" element={<Users />} />
 
+              {/* PRODUCTS */}
+
               <Route path="/admin/products" element={<Products />} />
+
+              {/* CATEGORIES */}
 
               <Route path="/admin/categories" element={<Categories />} />
 
+              {/* ORDERS */}
+
               <Route path="/admin/orders" element={<OrderManagement />} />
+
+              {/* CONTACT MESSAGES */}
+
+              <Route path="/admin/messages" element={<AdminMessages />} />
             </Route>
           </Route>
         </Routes>

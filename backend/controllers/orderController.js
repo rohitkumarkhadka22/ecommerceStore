@@ -1,15 +1,11 @@
 const Order = require("../models/Order");
 
-// ===============================
+// ==========================================
 // CREATE ORDER
-// ===============================
+// ==========================================
 
 const createOrder = async (req, res) => {
   try {
-    console.log("========== CREATE ORDER ==========");
-    console.log("Authenticated user:", req.user);
-    console.log("Request body:", req.body);
-
     const {
       items,
       shippingAddress,
@@ -21,21 +17,28 @@ const createOrder = async (req, res) => {
       paymentMethod,
     } = req.body;
 
-    // USER CHECK
     if (!req.user?.id) {
       return res.status(401).json({
         message: "User authentication failed",
       });
     }
 
-    // CART CHECK
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({
         message: "Your cart is empty",
       });
     }
 
-    // PRODUCT CHECK
+    const allowedPaymentMethods = ["Cash on Delivery", "Khalti", "eSewa"];
+
+    const selectedPaymentMethod = paymentMethod || "Cash on Delivery";
+
+    if (!allowedPaymentMethods.includes(selectedPaymentMethod)) {
+      return res.status(400).json({
+        message: "Invalid payment method",
+      });
+    }
+
     for (const item of items) {
       if (!item.product) {
         return res.status(400).json({
@@ -62,7 +65,6 @@ const createOrder = async (req, res) => {
       }
     }
 
-    // SHIPPING CHECK
     if (!shippingAddress) {
       return res.status(400).json({
         message: "Shipping address is required",
@@ -99,7 +101,6 @@ const createOrder = async (req, res) => {
       });
     }
 
-    // CREATE ORDER
     const order = await Order.create({
       user: req.user.id,
 
@@ -121,22 +122,48 @@ const createOrder = async (req, res) => {
         notes: shippingAddress.notes?.trim() || "",
       },
 
-      subtotal: Number(subtotal),
-      shipping: Number(shipping),
-      insurance: Number(insurance),
-      vat: Number(vat),
-      total: Number(total),
+      subtotal: Number(subtotal) || 0,
+      shipping: Number(shipping) || 0,
+      insurance: Number(insurance) || 0,
+      vat: Number(vat) || 0,
+      total: Number(total) || 0,
 
-      paymentMethod: paymentMethod || "Cash on Delivery",
-      paymentStatus:
-        paymentMethod === "Cash on Delivery" ? "pending" : "pending",
+      paymentMethod: selectedPaymentMethod,
+
+      paymentStatus: "pending",
+
       paymentTransactionId: "",
+
+      paymentReference: "",
     });
 
+    console.log("=================================");
     console.log("ORDER CREATED:", order._id);
+    console.log("PAYMENT METHOD:", selectedPaymentMethod);
+    console.log("TOTAL:", order.total);
+    console.log("=================================");
+
+    // ==========================================
+    // COD
+    // ==========================================
+
+    if (selectedPaymentMethod === "Cash on Delivery") {
+      return res.status(201).json({
+        message: "Order placed successfully",
+        paymentRequired: false,
+        paymentMethod: "Cash on Delivery",
+        order,
+      });
+    }
+
+    // ==========================================
+    // ONLINE PAYMENT
+    // ==========================================
 
     return res.status(201).json({
-      message: "Order placed successfully",
+      message: "Order created. Payment required.",
+      paymentRequired: true,
+      paymentMethod: selectedPaymentMethod,
       order,
     });
   } catch (error) {
@@ -150,60 +177,37 @@ const createOrder = async (req, res) => {
   }
 };
 
-// ===============================
+// ==========================================
 // GET MY ORDERS
-// ===============================
+// ==========================================
 
 const getMyOrders = async (req, res) => {
   try {
-    console.log("========== GET MY ORDERS ==========");
-    console.log("Authenticated user:", req.user);
-
-    if (!req.user?.id) {
-      return res.status(401).json({
-        message: "User authentication failed",
-      });
-    }
-
     const orders = await Order.find({
       user: req.user.id,
     }).sort({
       createdAt: -1,
     });
 
-    console.log("ORDERS FOUND:", orders.length);
-
     return res.status(200).json({
       message: "Orders fetched successfully",
       orders,
     });
   } catch (error) {
-    console.error("========== GET MY ORDERS ERROR ==========");
-    console.error(error);
+    console.error("GET MY ORDERS ERROR:", error);
 
     return res.status(500).json({
       message: "Failed to fetch orders",
-      error: error.message,
     });
   }
 };
 
-// ===============================
-// CANCEL MY ORDER
-// ===============================
+// ==========================================
+// CANCEL ORDER
+// ==========================================
 
 const cancelOrder = async (req, res) => {
   try {
-    console.log("========== CANCEL ORDER ==========");
-    console.log("User:", req.user);
-    console.log("Order ID:", req.params.id);
-
-    if (!req.user?.id) {
-      return res.status(401).json({
-        message: "User authentication failed",
-      });
-    }
-
     const order = await Order.findOne({
       _id: req.params.id,
       user: req.user.id,
@@ -215,10 +219,15 @@ const cancelOrder = async (req, res) => {
       });
     }
 
-    // ONLY PENDING CAN BE CANCELLED
     if (order.status !== "pending") {
       return res.status(400).json({
         message: "Only pending orders can be cancelled",
+      });
+    }
+
+    if (order.paymentStatus === "paid") {
+      return res.status(400).json({
+        message: "Paid orders cannot be cancelled from this page",
       });
     }
 
@@ -226,63 +235,48 @@ const cancelOrder = async (req, res) => {
 
     await order.save();
 
-    console.log("ORDER CANCELLED:", order._id);
-
     return res.status(200).json({
       message: "Order cancelled successfully",
       order,
     });
   } catch (error) {
-    console.error("========== CANCEL ORDER ERROR ==========");
-    console.error(error);
+    console.error("CANCEL ORDER ERROR:", error);
 
     return res.status(500).json({
       message: "Failed to cancel order",
-      error: error.message,
     });
   }
 };
 
-// =====================================================
-// ADMIN - GET ALL ORDERS
-// =====================================================
+// ==========================================
+// ADMIN GET ALL ORDERS
+// ==========================================
 
 const getAllOrders = async (req, res) => {
   try {
-    console.log("========== ADMIN GET ALL ORDERS ==========");
-    console.log("Admin:", req.user);
-
     const orders = await Order.find().populate("user", "name email").sort({
       createdAt: -1,
     });
-
-    console.log("TOTAL ORDERS:", orders.length);
 
     return res.status(200).json({
       message: "All orders fetched successfully",
       orders,
     });
   } catch (error) {
-    console.error("========== ADMIN GET ORDERS ERROR ==========");
-    console.error(error);
+    console.error("GET ALL ORDERS ERROR:", error);
 
     return res.status(500).json({
       message: "Failed to fetch all orders",
-      error: error.message,
     });
   }
 };
 
-// =====================================================
-// ADMIN - UPDATE ORDER STATUS
-// =====================================================
+// ==========================================
+// ADMIN UPDATE ORDER STATUS
+// ==========================================
 
 const updateOrderStatus = async (req, res) => {
   try {
-    console.log("========== ADMIN UPDATE ORDER ==========");
-    console.log("Order ID:", req.params.id);
-    console.log("New status:", req.body.status);
-
     const { status } = req.body;
 
     const allowedStatuses = [
@@ -294,7 +288,7 @@ const updateOrderStatus = async (req, res) => {
       "cancelled",
     ];
 
-    if (!status || !allowedStatuses.includes(status)) {
+    if (!allowedStatuses.includes(status)) {
       return res.status(400).json({
         message: "Invalid order status",
       });
@@ -317,26 +311,18 @@ const updateOrderStatus = async (req, res) => {
       "name email",
     );
 
-    console.log("ORDER STATUS UPDATED:", updatedOrder._id);
-
     return res.status(200).json({
       message: "Order status updated successfully",
       order: updatedOrder,
     });
   } catch (error) {
-    console.error("========== ADMIN UPDATE ORDER ERROR ==========");
-    console.error(error);
+    console.error("UPDATE ORDER STATUS ERROR:", error);
 
     return res.status(500).json({
       message: "Failed to update order status",
-      error: error.message,
     });
   }
 };
-
-// =====================================================
-// EXPORT
-// =====================================================
 
 module.exports = {
   createOrder,

@@ -18,7 +18,9 @@ const COUNTRY_CODES = [
   { code: "+49", country: "Germany", flag: "🇩🇪" },
 ];
 
-const SERVER_URL = "http://localhost:8000";
+const SERVER_URL = import.meta.env.VITE_SERVER_URL || "http://localhost:8000";
+
+const API_URL = import.meta.env.VITE_API_URL || `${SERVER_URL}/api`;
 
 function Checkout() {
   const { cart, clearCart } = useContext(CartContext);
@@ -26,10 +28,7 @@ function Checkout() {
 
   const [countryCode, setCountryCode] = useState("+977");
   const [placingOrder, setPlacingOrder] = useState(false);
-
-  // DEFAULT PAYMENT METHOD
   const [paymentMethod, setPaymentMethod] = useState("Cash on Delivery");
-
   const [error, setError] = useState("");
 
   const [formData, setFormData] = useState({
@@ -42,7 +41,7 @@ function Checkout() {
     notes: "",
   });
 
-  // TOTALS
+  // ORDER CALCULATIONS
 
   const subtotal = cart.reduce(
     (total, item) =>
@@ -55,7 +54,7 @@ function Checkout() {
   const vat = Math.round(subtotal * 0.13);
   const grandTotal = subtotal + shipping + insurance + vat;
 
-  // INPUT CHANGE
+  // FORM HANDLERS
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -70,8 +69,6 @@ function Checkout() {
     }
   };
 
-  // PHONE
-
   const handlePhoneChange = (e) => {
     const value = e.target.value.replace(/\D/g, "").slice(0, 10);
 
@@ -84,8 +81,6 @@ function Checkout() {
       setError("");
     }
   };
-
-  // POSTAL CODE
 
   const handlePostalCodeChange = (e) => {
     const value = e.target.value.replace(/\D/g, "").slice(0, 6);
@@ -100,11 +95,56 @@ function Checkout() {
     }
   };
 
-  // PAYMENT METHOD
-
   const handlePaymentChange = (method) => {
     setPaymentMethod(method);
     setError("");
+  };
+
+  // SAVE ORDER LOCALLY
+
+  const saveOrderLocally = (order) => {
+    if (!order) return;
+
+    localStorage.setItem("lastOrder", JSON.stringify(order));
+  };
+
+  // ESEWA PAYMENT
+
+  const initiateEsewa = async (orderId, token) => {
+    const response = await axios.post(
+      `${API_URL}/payments/esewa/initiate`,
+      { orderId },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      }
+    );
+
+    const data = response.data;
+
+    if (!data?.paymentUrl || !data?.paymentData) {
+      throw new Error("eSewa payment information was not received.");
+    }
+
+    const form = document.createElement("form");
+
+    form.method = "POST";
+    form.action = data.paymentUrl;
+
+    Object.entries(data.paymentData).forEach(([key, value]) => {
+      const input = document.createElement("input");
+
+      input.type = "hidden";
+      input.name = key;
+      input.value = value ?? "";
+
+      form.appendChild(input);
+    });
+
+    document.body.appendChild(form);
+    form.submit();
   };
 
   // PLACE ORDER
@@ -118,31 +158,27 @@ function Checkout() {
 
     const token = localStorage.getItem("token");
 
-    // LOGIN CHECK
     if (!token) {
       setError("Please login before placing your order.");
       return;
     }
 
-    // CART CHECK
     if (!cart || cart.length === 0) {
       setError("Your cart is empty.");
       return;
     }
 
-    // NAME
     if (!formData.name.trim()) {
       setError("Please enter your full name.");
       return;
     }
 
-    // EMAIL
     if (!formData.email.trim()) {
       setError("Please enter your email.");
       return;
     }
 
-    // EMAIL FORMAT
+    // IMPORTANT: Correct email regex
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailRegex.test(formData.email.trim())) {
@@ -150,7 +186,6 @@ function Checkout() {
       return;
     }
 
-    // PHONE
     if (!formData.phone.trim()) {
       setError("Please enter your phone number.");
       return;
@@ -161,27 +196,23 @@ function Checkout() {
       return;
     }
 
-    // ADDRESS
     if (!formData.address.trim()) {
       setError("Please enter your delivery address.");
       return;
     }
 
-    // CITY
     if (!formData.city.trim()) {
       setError("Please enter your city.");
       return;
     }
 
-    // PAYMENT
     if (!paymentMethod) {
       setError("Please select a payment method.");
       return;
     }
 
-    // PRODUCT ID CHECK
     const invalidProduct = cart.find(
-      (item) => !item._id || typeof item._id !== "string"
+      (item) => !item?._id || typeof item._id !== "string"
     );
 
     if (invalidProduct) {
@@ -194,8 +225,6 @@ function Checkout() {
     try {
       setPlacingOrder(true);
 
-      // ORDER ITEMS
-
       const items = cart.map((item) => ({
         product: item._id,
         name: item.name,
@@ -203,8 +232,6 @@ function Checkout() {
         price: Number(item.price || 0),
         quantity: Number(item.quantity || 1),
       }));
-
-      // ORDER DATA
 
       const orderData = {
         items,
@@ -224,52 +251,61 @@ function Checkout() {
         insurance: Number(insurance),
         vat: Number(vat),
         total: Number(grandTotal),
-
         paymentMethod,
       };
 
-      console.log("========== ORDER DATA ==========");
-      console.log(orderData);
+      console.log("Creating order:", orderData);
 
-      // SEND TO BACKEND
-
-      const response = await axios.post(`${SERVER_URL}/api/orders`, orderData, {
+      const response = await axios.post(`${API_URL}/orders`, orderData, {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
       });
 
-      console.log("========== ORDER SUCCESS ==========");
-      console.log(response.data);
+      console.log("Order created:", response.data);
 
-      // SAVE ORDER
+      const newOrder = response.data?.order;
 
-      if (response.data?.order) {
-        const newOrder = response.data.order;
-
-        localStorage.setItem("lastOrder", JSON.stringify(newOrder));
-
-        const existingOrders = JSON.parse(localStorage.getItem("orders")) || [];
-
-        const updatedOrders = [newOrder, ...existingOrders];
-
-        localStorage.setItem("orders", JSON.stringify(updatedOrders));
+      if (!newOrder?._id) {
+        throw new Error("Order was created but order ID was not returned.");
       }
 
-      // CLEAR CART
-      clearCart();
+      saveOrderLocally(newOrder);
 
-      // SUCCESS PAGE
-      navigate("/order-success");
+      // COD
+      if (paymentMethod === "Cash on Delivery") {
+        clearCart();
+
+        navigate(`/order-success?orderId=${newOrder._id}`);
+
+        return;
+      }
+
+      // eSewa
+      if (paymentMethod === "eSewa") {
+        await initiateEsewa(newOrder._id, token);
+      }
     } catch (err) {
-      console.error("========== CREATE ORDER ERROR ==========");
-      console.error(err);
-      console.error("BACKEND RESPONSE:", err.response?.data);
+      console.error("Checkout error:", err);
+      console.error("Backend response:", err.response?.data);
+
+      if (err.response?.status === 401) {
+        setError("Your session has expired. Please login again.");
+        return;
+      }
+
+      if (err.response?.status === 404) {
+        setError(
+          "Payment or order API was not found. Please check your backend routes."
+        );
+        return;
+      }
 
       const backendMessage =
         err.response?.data?.message ||
         err.response?.data?.error ||
+        err.message ||
         "Failed to place order. Please try again.";
 
       setError(backendMessage);
@@ -278,8 +314,7 @@ function Checkout() {
     }
   };
 
-  // EMPTY CART
-
+  // Empty cart
   if (cart.length === 0) {
     return (
       <main className="min-h-[70vh] bg-[#fafafa]">
@@ -311,12 +346,8 @@ function Checkout() {
     );
   }
 
-  // CHECKOUT
-
   return (
     <main className="min-h-screen bg-[#fafafa]">
-      {/* HEADER  */}
-
       <section className="border-b border-neutral-200 bg-white">
         <div className="mx-auto max-w-7xl px-6 py-10 sm:px-8">
           <Link
@@ -341,18 +372,12 @@ function Checkout() {
         </div>
       </section>
 
-      {/* CHECKOUT  */}
-
       <section className="mx-auto max-w-7xl px-6 py-12 sm:px-8">
         <form
           onSubmit={handlePlaceOrder}
           className="grid gap-8 lg:grid-cols-[1fr_420px]"
         >
-          {/* LEFT  */}
-
           <div className="space-y-8">
-            {/* CONTACT */}
-
             <div className="rounded-2xl border border-neutral-200 bg-white p-6 sm:p-8">
               <div className="mb-6">
                 <p className="text-[9px] font-semibold tracking-[0.3em] text-neutral-400">
@@ -363,8 +388,6 @@ function Checkout() {
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                {/* NAME */}
-
                 <div className="sm:col-span-2">
                   <label className="mb-2 block text-xs font-semibold">
                     Full name *
@@ -380,8 +403,6 @@ function Checkout() {
                   />
                 </div>
 
-                {/* EMAIL */}
-
                 <div>
                   <label className="mb-2 block text-xs font-semibold">
                     Email *
@@ -396,8 +417,6 @@ function Checkout() {
                     className="w-full rounded-xl border border-neutral-200 px-4 py-3 text-sm transition outline-none focus:border-black"
                   />
                 </div>
-
-                {/* PHONE */}
 
                 <div>
                   <label className="mb-2 block text-xs font-semibold">
@@ -443,8 +462,6 @@ function Checkout() {
               </div>
             </div>
 
-            {/* DELIVERY */}
-
             <div className="rounded-2xl border border-neutral-200 bg-white p-6 sm:p-8">
               <div className="mb-6">
                 <p className="text-[9px] font-semibold tracking-[0.3em] text-neutral-400">
@@ -455,8 +472,6 @@ function Checkout() {
               </div>
 
               <div className="space-y-4">
-                {/* ADDRESS */}
-
                 <div>
                   <label className="mb-2 block text-xs font-semibold">
                     Address *
@@ -473,8 +488,6 @@ function Checkout() {
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  {/* CITY */}
-
                   <div>
                     <label className="mb-2 block text-xs font-semibold">
                       City *
@@ -489,8 +502,6 @@ function Checkout() {
                       className="w-full rounded-xl border border-neutral-200 px-4 py-3 text-sm transition outline-none focus:border-black"
                     />
                   </div>
-
-                  {/* POSTAL */}
 
                   <div>
                     <label className="mb-2 block text-xs font-semibold">
@@ -510,8 +521,6 @@ function Checkout() {
                   </div>
                 </div>
 
-                {/* NOTES */}
-
                 <div>
                   <label className="mb-2 block text-xs font-semibold">
                     Delivery notes
@@ -530,8 +539,6 @@ function Checkout() {
             </div>
           </div>
 
-          {/* RIGHT  */}
-
           <aside className="h-fit lg:sticky lg:top-6">
             <div className="rounded-2xl border border-neutral-200 bg-white p-6 sm:p-7">
               <p className="text-[9px] font-semibold tracking-[0.3em] text-neutral-400">
@@ -539,8 +546,6 @@ function Checkout() {
               </p>
 
               <h2 className="mt-1 text-xl font-bold">Order summary</h2>
-
-              {/* PRODUCTS */}
 
               <div className="mt-6 space-y-4">
                 {cart.map((item) => {
@@ -561,6 +566,10 @@ function Checkout() {
                           src={imageUrl}
                           alt={item.name}
                           className="h-full w-full object-cover"
+                          onError={(e) => {
+                            e.currentTarget.src =
+                              "/images/product-placeholder.jpg";
+                          }}
                         />
 
                         <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-black px-1 text-[9px] font-bold text-white">
@@ -589,35 +598,27 @@ function Checkout() {
                 })}
               </div>
 
-              {/* TOTALS */}
-
               <div className="mt-6 space-y-3 border-t border-neutral-200 pt-5 text-sm">
                 <div className="flex justify-between">
                   <span className="text-neutral-500">Subtotal</span>
-
                   <span>Rs {subtotal.toLocaleString()}</span>
                 </div>
 
                 <div className="flex justify-between">
                   <span className="text-neutral-500">Shipping</span>
-
                   <span>Rs {shipping.toLocaleString()}</span>
                 </div>
 
                 <div className="flex justify-between">
                   <span className="text-neutral-500">Insurance (2%)</span>
-
                   <span>Rs {insurance.toLocaleString()}</span>
                 </div>
 
                 <div className="flex justify-between">
                   <span className="text-neutral-500">VAT (13%)</span>
-
                   <span>Rs {vat.toLocaleString()}</span>
                 </div>
               </div>
-
-              {/* GRAND TOTAL */}
 
               <div className="mt-5 border-t border-neutral-200 pt-5">
                 <div className="flex items-end justify-between">
@@ -636,8 +637,6 @@ function Checkout() {
                   />
                 </div>
               </div>
-
-              {/* PAYMENT METHOD  */}
 
               <div className="mt-7 border-t border-neutral-200 pt-6">
                 <div className="flex items-start justify-between gap-4">
@@ -663,8 +662,6 @@ function Checkout() {
                 </div>
 
                 <div className="mt-5 space-y-3">
-                  {/* COD  */}
-
                   <label
                     className={`group flex cursor-pointer items-center gap-3 rounded-2xl border p-3.5 transition-all duration-200 ${
                       paymentMethod === "Cash on Delivery"
@@ -680,8 +677,6 @@ function Checkout() {
                       onChange={(e) => handlePaymentChange(e.target.value)}
                       className="h-4 w-4 shrink-0 accent-black"
                     />
-
-                    {/* CASH ICON */}
 
                     <div
                       className={`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white ${
@@ -720,59 +715,6 @@ function Checkout() {
                     )}
                   </label>
 
-                  {/* KHALTI  */}
-
-                  <label
-                    className={`group flex cursor-pointer items-center gap-3 rounded-2xl border p-3.5 transition-all duration-200 ${
-                      paymentMethod === "Khalti"
-                        ? "border-black bg-[#fafafa] shadow-sm"
-                        : "border-neutral-200 bg-white hover:border-neutral-400"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="Khalti"
-                      checked={paymentMethod === "Khalti"}
-                      onChange={(e) => handlePaymentChange(e.target.value)}
-                      className="h-4 w-4 shrink-0 accent-black"
-                    />
-
-                    {/* KHALTI LOGO */}
-
-                    <div
-                      className={`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white transition-all ${
-                        paymentMethod === "Khalti"
-                          ? "border-black"
-                          : "border-neutral-200"
-                      }`}
-                    >
-                      <img
-                        src="/images/khalti-logo.png"
-                        alt="Khalti"
-                        className="h-9 w-9 object-contain"
-                      />
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-neutral-950">
-                        Khalti
-                      </p>
-
-                      <p className="mt-1 text-[10px] leading-4 text-neutral-400">
-                        Pay securely using Khalti
-                      </p>
-                    </div>
-
-                    {paymentMethod === "Khalti" && (
-                      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black text-white">
-                        <Check size={13} strokeWidth={2.5} />
-                      </div>
-                    )}
-                  </label>
-
-                  {/* ESEWA  */}
-
                   <label
                     className={`group flex cursor-pointer items-center gap-3 rounded-2xl border p-3.5 transition-all duration-200 ${
                       paymentMethod === "eSewa"
@@ -789,10 +731,8 @@ function Checkout() {
                       className="h-4 w-4 shrink-0 accent-black"
                     />
 
-                    {/* ESEWA LOGO */}
-
                     <div
-                      className={`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white transition-all ${
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white ${
                         paymentMethod === "eSewa"
                           ? "border-black"
                           : "border-neutral-200"
@@ -824,8 +764,6 @@ function Checkout() {
                 </div>
               </div>
 
-              {/* ERROR  */}
-
               {error && (
                 <div className="mt-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3">
                   <p className="text-xs leading-5 font-medium text-red-600">
@@ -833,8 +771,6 @@ function Checkout() {
                   </p>
                 </div>
               )}
-
-              {/* PLACE ORDER  */}
 
               <button
                 type="submit"
@@ -845,7 +781,13 @@ function Checkout() {
                     : "bg-black hover:bg-neutral-800"
                 }`}
               >
-                {placingOrder ? "PLACING ORDER..." : "PLACE ORDER"}
+                {placingOrder
+                  ? paymentMethod === "Cash on Delivery"
+                    ? "PLACING ORDER..."
+                    : "REDIRECTING TO PAYMENT..."
+                  : paymentMethod === "Cash on Delivery"
+                    ? "PLACE ORDER"
+                    : `PAY WITH ${paymentMethod.toUpperCase()}`}
               </button>
 
               <p className="mt-4 text-center text-[10px] leading-5 text-neutral-400">

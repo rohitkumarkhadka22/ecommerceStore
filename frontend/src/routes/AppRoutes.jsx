@@ -20,9 +20,14 @@ import CategoryProducts from "../pages/CategoryProducts";
 import NewArrivals from "../pages/NewArrivals";
 import About from "../pages/About";
 import Contact from "../pages/Contact";
+
 import Orders from "../pages/Orders";
 import OrderSuccess from "../pages/OrderSuccess";
 import Profile from "../pages/Profile";
+
+// PAYMENT
+import PaymentSuccess from "../pages/PaymentSuccess";
+import PaymentFailed from "../pages/PaymentFailed";
 
 // PRODUCT
 
@@ -84,7 +89,6 @@ function AppRoutes() {
 
           <Route element={<MainLayout />}>
             {/* HOME */}
-
             <Route
               path="/"
               element={
@@ -95,7 +99,6 @@ function AppRoutes() {
             />
 
             {/* SHOP */}
-
             <Route
               path="/shop"
               element={
@@ -105,41 +108,7 @@ function AppRoutes() {
               }
             />
 
-            {/* CATEGORIES */}
-
-            <Route
-              path="/categories"
-              element={
-                <PageTransition>
-                  <CategoriesPage />
-                </PageTransition>
-              }
-            />
-
-            {/* NEW ARRIVALS */}
-
-            <Route
-              path="/new-arrivals"
-              element={
-                <PageTransition>
-                  <NewArrivals />
-                </PageTransition>
-              }
-            />
-
-            {/* CATEGORY PRODUCTS */}
-
-            <Route
-              path="/categories/:slug"
-              element={
-                <PageTransition>
-                  <CategoryProducts />
-                </PageTransition>
-              }
-            />
-
             {/* PRODUCT DETAILS */}
-
             <Route
               path="/shop/:id"
               element={
@@ -149,8 +118,37 @@ function AppRoutes() {
               }
             />
 
-            {/* CART */}
+            {/* CATEGORIES */}
+            <Route
+              path="/categories"
+              element={
+                <PageTransition>
+                  <CategoriesPage />
+                </PageTransition>
+              }
+            />
 
+            {/* CATEGORY PRODUCTS */}
+            <Route
+              path="/categories/:slug"
+              element={
+                <PageTransition>
+                  <CategoryProducts />
+                </PageTransition>
+              }
+            />
+
+            {/* NEW ARRIVALS */}
+            <Route
+              path="/new-arrivals"
+              element={
+                <PageTransition>
+                  <NewArrivals />
+                </PageTransition>
+              }
+            />
+
+            {/* CART */}
             <Route
               path="/cart"
               element={
@@ -161,7 +159,6 @@ function AppRoutes() {
             />
 
             {/* WISHLIST */}
-
             <Route
               path="/wishlist"
               element={
@@ -172,7 +169,6 @@ function AppRoutes() {
             />
 
             {/* ABOUT */}
-
             <Route
               path="/about"
               element={
@@ -183,7 +179,6 @@ function AppRoutes() {
             />
 
             {/* CONTACT */}
-
             <Route
               path="/contact"
               element={
@@ -194,7 +189,6 @@ function AppRoutes() {
             />
 
             {/* LOGIN */}
-
             <Route
               path="/login"
               element={
@@ -205,7 +199,6 @@ function AppRoutes() {
             />
 
             {/* REGISTER */}
-
             <Route
               path="/register"
               element={
@@ -216,11 +209,10 @@ function AppRoutes() {
             />
           </Route>
 
-          {/* PROTECTED USER ROUTES */}
+          {/* USER PROTECTED ROUTES */}
 
           <Route element={<UserProtectedRoute />}>
             {/* CHECKOUT */}
-
             <Route
               path="/checkout"
               element={
@@ -231,7 +223,6 @@ function AppRoutes() {
             />
 
             {/* ORDER SUCCESS */}
-
             <Route
               path="/order-success"
               element={
@@ -241,8 +232,27 @@ function AppRoutes() {
               }
             />
 
-            {/* MY ORDERS */}
+            {/* PAYMENT SUCCESS */}
+            <Route
+              path="/payment-success"
+              element={
+                <PageTransition>
+                  <PaymentSuccess />
+                </PageTransition>
+              }
+            />
 
+            {/* PAYMENT FAILED */}
+            <Route
+              path="/payment-failed"
+              element={
+                <PageTransition>
+                  <PaymentFailed />
+                </PageTransition>
+              }
+            />
+
+            {/* MY ORDERS */}
             <Route
               path="/orders"
               element={
@@ -253,7 +263,6 @@ function AppRoutes() {
             />
 
             {/* PROFILE */}
-
             <Route
               path="/profile"
               element={
@@ -269,27 +278,21 @@ function AppRoutes() {
           <Route element={<ProtectedRoute />}>
             <Route element={<AdminLayout />}>
               {/* ADMIN DASHBOARD */}
-
               <Route path="/admin" element={<AdminDashboard />} />
 
               {/* USERS */}
-
               <Route path="/admin/users" element={<Users />} />
 
               {/* PRODUCTS */}
-
               <Route path="/admin/products" element={<Products />} />
 
               {/* CATEGORIES */}
-
               <Route path="/admin/categories" element={<Categories />} />
 
               {/* ORDERS */}
-
               <Route path="/admin/orders" element={<OrderManagement />} />
 
-              {/* CONTACT MESSAGES */}
-
+              {/* MESSAGES */}
               <Route path="/admin/messages" element={<AdminMessages />} />
             </Route>
           </Route>

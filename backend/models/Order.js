@@ -23,6 +23,7 @@ const orderSchema = new mongoose.Schema(
 
         image: {
           type: String,
+          default: "",
         },
 
         price: {
@@ -66,10 +67,12 @@ const orderSchema = new mongoose.Schema(
 
       postalCode: {
         type: String,
+        default: "",
       },
 
       notes: {
         type: String,
+        default: "",
       },
     },
 
@@ -124,6 +127,11 @@ const orderSchema = new mongoose.Schema(
     },
 
     paymentTransactionId: {
+      type: String,
+      default: "",
+    },
+
+    paymentReference: {
       type: String,
       default: "",
     },

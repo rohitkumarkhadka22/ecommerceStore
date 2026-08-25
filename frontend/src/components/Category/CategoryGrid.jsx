@@ -3,7 +3,9 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import api from "../../api/api";
 import CategoryCard from "./CategoryCard";
 
-const SERVER_URL = "http://localhost:8000";
+// const SERVER_URL = "http://localhost:8000";
+
+const SERVER_URL = import.meta.env.VITE_SERVER_URL || "http://localhost:8000";
 
 function CategoryGrid() {
   const [categories, setCategories] = useState([]);

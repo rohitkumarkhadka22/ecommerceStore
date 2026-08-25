@@ -6,83 +6,101 @@ function Shop() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
 
-  // CATEGORY: all by default
   const [selectedCategory, setSelectedCategory] = useState("all");
-
-  // GENDER: empty = all genders
   const [selectedGender, setSelectedGender] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [categoryLoading, setCategoryLoading] = useState(true);
 
-  // =====================================================
-  // FETCH PRODUCTS
-  // =====================================================
+  // FETCH PRODUCTS + CATEGORIES
 
   useEffect(() => {
-    const fetchProducts = async () => {
+    let isMounted = true;
+
+    const fetchShopData = async () => {
       try {
         setLoading(true);
-
-        const response = await api.get("/products");
-
-        const data = Array.isArray(response.data)
-          ? response.data
-          : response.data?.products || [];
-
-        setProducts(Array.isArray(data) ? data : []);
-      } catch (error) {
-        console.error(
-          "Failed to fetch products:",
-          error.response?.data || error.message
-        );
-
-        setProducts([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProducts();
-  }, []);
-
-  // =====================================================
-  // FETCH CATEGORIES
-  // =====================================================
-
-  useEffect(() => {
-    const fetchCategories = async () => {
-      try {
         setCategoryLoading(true);
 
-        const response = await api.get("/categories");
+        const [productsResponse, categoriesResponse] = await Promise.allSettled(
+          [api.get("/products"), api.get("/categories")]
+        );
 
-        const data = Array.isArray(response.data)
-          ? response.data
-          : response.data?.categories || [];
+        // PRODUCTS
 
-        setCategories(Array.isArray(data) ? data : []);
+        if (productsResponse.status === "fulfilled") {
+          const responseData = productsResponse.value.data;
+
+          const productData = Array.isArray(responseData)
+            ? responseData
+            : responseData?.products || [];
+
+          if (isMounted) {
+            setProducts(Array.isArray(productData) ? productData : []);
+          }
+        } else {
+          console.error(
+            "Failed to fetch products:",
+            productsResponse.reason?.response?.data ||
+              productsResponse.reason?.message
+          );
+
+          if (isMounted) {
+            setProducts([]);
+          }
+        }
+
+        // CATEGORIES
+
+        if (categoriesResponse.status === "fulfilled") {
+          const responseData = categoriesResponse.value.data;
+
+          const categoryData = Array.isArray(responseData)
+            ? responseData
+            : responseData?.categories || [];
+
+          if (isMounted) {
+            setCategories(Array.isArray(categoryData) ? categoryData : []);
+          }
+        } else {
+          console.error(
+            "Failed to fetch categories:",
+            categoriesResponse.reason?.response?.data ||
+              categoriesResponse.reason?.message
+          );
+
+          if (isMounted) {
+            setCategories([]);
+          }
+        }
       } catch (error) {
         console.error(
-          "Failed to fetch categories:",
+          "Failed to load shop:",
           error.response?.data || error.message
         );
 
-        setCategories([]);
+        if (isMounted) {
+          setProducts([]);
+          setCategories([]);
+        }
       } finally {
-        setCategoryLoading(false);
+        if (isMounted) {
+          setLoading(false);
+          setCategoryLoading(false);
+        }
       }
     };
 
-    fetchCategories();
+    fetchShopData();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  // =====================================================
   // FILTER PRODUCTS
-  // =====================================================
 
   const filteredProducts = products.filter((product) => {
-    // CATEGORY FILTER
     const productCategoryId =
       typeof product.category === "object"
         ? product.category?._id
@@ -91,7 +109,6 @@ function Shop() {
     const categoryMatch =
       selectedCategory === "all" || productCategoryId === selectedCategory;
 
-    // GENDER FILTER
     const productGender = (product.gender || "unisex").toLowerCase();
 
     const genderMatch =
@@ -100,9 +117,7 @@ function Shop() {
     return categoryMatch && genderMatch;
   });
 
-  // =====================================================
   // CURRENT CATEGORY NAME
-  // =====================================================
 
   const currentCategoryName =
     selectedCategory === "all"
@@ -110,9 +125,7 @@ function Shop() {
       : categories.find((category) => category._id === selectedCategory)
           ?.name || "Products";
 
-  // =====================================================
   // GENDER DISPLAY NAME
-  // =====================================================
 
   const currentGenderName =
     selectedGender === "male"
@@ -123,25 +136,75 @@ function Shop() {
           ? "Unisex"
           : "";
 
-  // =====================================================
-  // LOADING
-  // =====================================================
+  // LOADING STATE
 
   if (loading) {
     return (
-      <section className="flex min-h-[60vh] items-center justify-center bg-[#f3f1ec]">
-        <p className="text-sm tracking-widest text-neutral-500 uppercase">
-          Loading products...
-        </p>
-      </section>
+      <main className="min-h-screen bg-[#f3f1ec]">
+        {/* HEADER */}
+        <section className="px-5 pt-16 pb-12 sm:px-8 lg:px-10 lg:pt-24 lg:pb-16">
+          <div className="mx-auto max-w-7xl">
+            <div className="mb-5 flex items-center gap-3">
+              <span className="h-px w-8 bg-[#a8895e]" />
+
+              <p className="text-[9px] font-semibold tracking-[0.3em] text-neutral-500 uppercase">
+                CULTURE444
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <h1 className="text-5xl leading-[0.9] font-black tracking-tighter text-neutral-950 uppercase sm:text-6xl lg:text-7xl">
+                  Shop
+                  <br />
+                  Collection
+                </h1>
+              </div>
+
+              <p className="max-w-md text-sm leading-6 text-neutral-500">
+                Discover our collection of refined essentials, modern
+                silhouettes and timeless pieces designed for everyday style.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* LOADING PRODUCTS */}
+        <section className="px-5 pb-20 sm:px-8 lg:px-10 lg:pb-28">
+          <div className="mx-auto max-w-7xl">
+            <div className="mb-6 flex items-center justify-between">
+              <div className="h-3 w-28 animate-pulse rounded bg-neutral-200" />
+              <div className="h-3 w-20 animate-pulse rounded bg-neutral-200" />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4 lg:gap-6">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((item) => (
+                <div key={item} className="animate-pulse">
+                  <div className="aspect-3/4 w-full bg-neutral-200" />
+
+                  <div className="mt-4 h-3 w-3/4 rounded bg-neutral-200" />
+
+                  <div className="mt-2 h-3 w-1/3 rounded bg-neutral-200" />
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-10 flex justify-center">
+              <p className="text-[9px] font-semibold tracking-[0.25em] text-neutral-400 uppercase">
+                Loading collection...
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
     );
   }
 
+  // MAIN UI
+
   return (
     <main className="min-h-screen bg-[#f3f1ec]">
-      {/* =================================================
-          HEADER
-      ================================================= */}
+      {/* HEADER */}
 
       <section className="px-5 pt-16 pb-12 sm:px-8 lg:px-10 lg:pt-24 lg:pb-16">
         <div className="mx-auto max-w-7xl">
@@ -170,9 +233,7 @@ function Shop() {
         </div>
       </section>
 
-      {/* =================================================
-          CATEGORY BUTTONS + GENDER DROPDOWN
-      ================================================= */}
+      {/* CATEGORY + GENDER FILTER */}
 
       <section className="px-5 pb-10 sm:px-8 lg:px-10">
         <div className="mx-auto max-w-7xl">
@@ -214,7 +275,7 @@ function Shop() {
               )}
             </div>
 
-            {/* GENDER DROPDOWN */}
+            {/* GENDER */}
 
             <div className="flex shrink-0 items-center gap-3">
               <span className="text-[9px] font-bold tracking-[0.2em] text-neutral-500 uppercase">
@@ -236,9 +297,7 @@ function Shop() {
         </div>
       </section>
 
-      {/* =================================================
-          PRODUCTS
-      ================================================= */}
+      {/* PRODUCTS */}
 
       <section className="px-5 pb-20 sm:px-8 lg:px-10 lg:pb-28">
         <div className="mx-auto max-w-7xl">
